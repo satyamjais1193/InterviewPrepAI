@@ -1,7 +1,24 @@
-import React,{useState} from 'react'
+import React, { useState } from 'react'
 import Loader from '../../../components/Loader'
-import { useNavigate, Link } from 'react-router'
+import { useNavigate, Link, Navigate } from 'react-router'
+import "../auth.form.css"
 import { useAuth } from '../hooks/useAuth'
+import { AuthLayout, AuthField, PasswordInput, SubmitButton, FormError } from '../components/AuthLayout'
+import { ICONS } from '../components/authIcons'
+
+const MIN_PASSWORD_LENGTH = 6
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+function validate({ username, email, password }) {
+    const errors = {}
+    if (!username.trim()) errors.username = "Choose a username."
+    else if (username.trim().length < 3) errors.username = "Username must be at least 3 characters."
+    if (!email.trim()) errors.email = "Enter your email address."
+    else if (!EMAIL_PATTERN.test(email.trim())) errors.email = "That doesn't look like a valid email."
+    if (!password) errors.password = "Create a password."
+    else if (password.length < MIN_PASSWORD_LENGTH) errors.password = `Use at least ${MIN_PASSWORD_LENGTH} characters.`
+    return errors
+}
 
 const Register = () => {
 
@@ -9,52 +26,95 @@ const Register = () => {
     const [ username, setUsername ] = useState("")
     const [ email, setEmail ] = useState("")
     const [ password, setPassword ] = useState("")
+    const [ fieldErrors, setFieldErrors ] = useState({})
+    const [ error, setError ] = useState("")
+    const [ submitting, setSubmitting ] = useState(false)
 
-    const {loading,handleRegister} = useAuth()
-    
-    const handleSubmit = async (e) => {
-        e.preventDefault()
-        await handleRegister({username,email,password})
-        navigate("/")
+    const { user, loading, handleRegister } = useAuth()
+
+    const clearError = (field) => {
+        setError("")
+        setFieldErrors(prev => ({ ...prev, [ field ]: undefined }))
     }
 
-    if(loading){
-        return <Loader message='Creating your account' />
+    const handleSubmit = async (e) => {
+        e.preventDefault()
+        setError("")
+
+        const errors = validate({ username, email, password })
+        setFieldErrors(errors)
+        if (Object.keys(errors).length > 0) return
+
+        setSubmitting(true)
+        try {
+            await handleRegister({ username: username.trim(), email: email.trim(), password })
+            navigate("/")
+        } catch (err) {
+            setError(err.message)
+            setSubmitting(false)
+        }
+    }
+
+    // Checking for an existing session on first load
+    if (loading) {
+        return <Loader message='Loading' />
+    }
+
+    // Already logged in: nothing to do here
+    if (user && !submitting) {
+        return <Navigate to='/' replace />
     }
 
     return (
-        <main>
-            <div className="form-container">
-                <h1>Register</h1>
+        <AuthLayout
+            title='Create your account'
+            subtitle='Get a personalized interview plan in about 30 seconds.'
+            footer={<>Already have an account? <Link to='/login'>Log in</Link></>}>
 
-                <form onSubmit={handleSubmit}>
+            <form className='auth-form' onSubmit={handleSubmit} noValidate>
+                <FormError message={error} />
 
-                    <div className="input-group">
-                        <label htmlFor="username">Username</label>
-                        <input
-                            onChange={(e) => { setUsername(e.target.value) }}
-                            type="text" id="username" name='username' placeholder='Enter username' />
-                    </div>
-                    <div className="input-group">
-                        <label htmlFor="email">Email</label>
-                        <input
-                            onChange={(e) => { setEmail(e.target.value) }}
-                            type="email" id="email" name='email' placeholder='Enter email address' />
-                    </div>
-                    <div className="input-group">
-                        <label htmlFor="password">Password</label>
-                        <input
-                            onChange={(e) => { setPassword(e.target.value) }}
-                            type="password" id="password" name='password' placeholder='Enter password' />
-                    </div>
+                <AuthField id='username' label='Username' icon={ICONS.user} error={fieldErrors.username}>
+                    <input
+                        value={username}
+                        onChange={(e) => { setUsername(e.target.value); clearError('username') }}
+                        type='text' id='username' name='username'
+                        placeholder='e.g. alex_dev'
+                        autoComplete='username' autoFocus required
+                        aria-invalid={!!fieldErrors.username}
+                        aria-describedby={fieldErrors.username ? 'username-message' : undefined} />
+                </AuthField>
 
-                    <button className='button primary-button' >Register</button>
+                <AuthField id='email' label='Email' icon={ICONS.mail} error={fieldErrors.email}>
+                    <input
+                        value={email}
+                        onChange={(e) => { setEmail(e.target.value); clearError('email') }}
+                        type='email' id='email' name='email'
+                        placeholder='you@example.com'
+                        autoComplete='email' required
+                        aria-invalid={!!fieldErrors.email}
+                        aria-describedby={fieldErrors.email ? 'email-message' : undefined} />
+                </AuthField>
 
-                </form>
+                <AuthField
+                    id='password' label='Password' icon={ICONS.lock}
+                    error={fieldErrors.password}
+                    hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}>
+                    <PasswordInput
+                        value={password}
+                        onChange={(e) => { setPassword(e.target.value); clearError('password') }}
+                        id='password' name='password'
+                        placeholder='Create a password'
+                        autoComplete='new-password' required
+                        aria-invalid={!!fieldErrors.password}
+                        aria-describedby='password-message' />
+                </AuthField>
 
-                <p>Already have an account? <Link to={"/login"} >Login</Link> </p>
-            </div>
-        </main>
+                <SubmitButton submitting={submitting} submittingText='Creating account...'>
+                    Create account
+                </SubmitButton>
+            </form>
+        </AuthLayout>
     )
 }
 
