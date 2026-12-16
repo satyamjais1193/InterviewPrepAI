@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router'
 
 const Home = () => {
 
-    const { loading, generateReport,reports } = useInterview()
+    const { loading, generateReport, reports, jobProgress } = useInterview()
     const [ jobDescription, setJobDescription ] = useState("")
     const [ selfDescription, setSelfDescription ] = useState("")
     const [ resumeFile, setResumeFile ] = useState(null)
@@ -80,6 +80,8 @@ const Home = () => {
         return (
             <Loader
                 message='Generating your interview plan'
+                step={jobProgress?.kind === 'report' ? jobProgress.step : null}
+                percent={jobProgress?.kind === 'report' ? jobProgress.percent : null}
                 steps={[
                     'Reading your resume and profile',
                     'Analyzing the job description',

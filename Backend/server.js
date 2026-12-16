@@ -11,6 +11,13 @@ const connectToDB = require("./src/config/database");
 
 connectToDB();
 
+// Run the AI job worker inside the API process by default (simplest setup).
+// Set RUN_WORKER=false and run `npm run worker` to run it as its own process.
+if (process.env.RUN_WORKER !== "false") {
+    const { startAiWorker } = require("./src/workers/ai.worker");
+    startAiWorker();
+}
+
 // app.listen(3000, () => {
 //     console.log("Server is running on port 3000");
 // });

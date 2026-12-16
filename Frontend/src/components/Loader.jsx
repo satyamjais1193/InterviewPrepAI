@@ -4,7 +4,9 @@ import './loader.css'
 // Full-screen animated loader.
 // `message` is the main text; `steps` (optional) are hints that rotate every few
 // seconds so long waits (like AI generation) never look frozen.
-const Loader = ({ message = 'Loading', steps = [] }) => {
+// `step` / `percent` (optional) show real progress from a background job;
+// when given they replace the rotating hint and fill the progress bar.
+const Loader = ({ message = 'Loading', steps = [], step = null, percent = null }) => {
     const [ stepIndex, setStepIndex ] = useState(0)
 
     useEffect(() => {
@@ -29,11 +31,17 @@ const Loader = ({ message = 'Loading', steps = [] }) => {
                 </span>
             </h1>
 
-            {steps.length > 0 && (
+            {step ? (
+                <p className='loader-step loader-step--live'>{step}</p>
+            ) : steps.length > 0 && (
                 <p key={stepIndex} className='loader-step'>{steps[stepIndex]}</p>
             )}
 
-            {steps.length > 0 && (
+            {percent > 0 ? (
+                <div className='loader-bar loader-bar--determinate' aria-hidden='true'>
+                    <span style={{ width: `${Math.min(percent, 100)}%` }} />
+                </div>
+            ) : (steps.length > 0 || step) && (
                 <div className='loader-bar' aria-hidden='true'>
                     <span />
                 </div>

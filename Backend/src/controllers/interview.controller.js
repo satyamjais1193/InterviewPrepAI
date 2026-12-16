@@ -1,5 +1,5 @@
 const pdfParse = require("pdf-parse")
-const { generateInterviewReport, generateResumePdf } = require("../services/ai.service")
+const { aiQueue, JOB_TYPES } = require("../queues/ai.queue")
 const interviewReportModel = require("../models/interviewReport.model")
 
 
@@ -37,26 +37,24 @@ async function generateInterViewReportController(req, res) {
             })
         }
 
-        const interViewReportByAi = await generateInterviewReport({
+        // The slow AI call runs in the background worker; reply right away
+        const job = await aiQueue.add(JOB_TYPES.GENERATE_REPORT, {
+            userId: req.user.id,
             resume: resumeContent.text,
             selfDescription,
             jobDescription
         })
 
-        const interviewReport = await interviewReportModel.create({
-            user: req.user.id,
-            resume: resumeContent.text,
-            selfDescription,
-            jobDescription,
-            ...interViewReportByAi
-        })
-
-        return res.status(201).json({
-            message: "Interview report generated successfully.",
-            interviewReport
+        return res.status(202).json({
+            message: "Interview report generation started.",
+            jobId: job.id
         })
 
     } catch (error) {
+        if (isQueueUnavailable(error)) {
+            return queueUnavailableResponse(res)
+        }
+
         console.error("Interview report generation failed:", error)
 
         const statusCode = Number(error.status || error.statusCode)
@@ -106,12 +104,12 @@ async function getAllInterviewReportsController(req, res) {
 
 
 /**
- * @description Controller to generate resume PDF based on user self description, resume and job description.
+ * @description Controller to start generating a tailored resume PDF for an interview report.
  */
 async function generateResumePdfController(req, res) {
     const { interviewReportId } = req.params
 
-    const interviewReport = await interviewReportModel.findById(interviewReportId)
+    const interviewReport = await interviewReportModel.exists({ _id: interviewReportId, user: req.user.id })
 
     if (!interviewReport) {
         return res.status(404).json({
@@ -119,16 +117,131 @@ async function generateResumePdfController(req, res) {
         })
     }
 
-    const { resume, jobDescription, selfDescription } = interviewReport
+    try {
+        const job = await aiQueue.add(JOB_TYPES.GENERATE_RESUME_PDF, {
+            userId: req.user.id,
+            interviewReportId
+        })
 
-    const pdfBuffer = await generateResumePdf({ resume, jobDescription, selfDescription })
-
-    res.set({
-        "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename=resume_${interviewReportId}.pdf`
-    })
-
-    res.send(pdfBuffer)
+        return res.status(202).json({
+            message: "Resume PDF generation started.",
+            jobId: job.id
+        })
+    } catch (error) {
+        if (isQueueUnavailable(error)) {
+            return queueUnavailableResponse(res)
+        }
+        throw error
+    }
 }
 
-module.exports = { generateInterViewReportController, getInterviewReportByIdController, getAllInterviewReportsController, generateResumePdfController }
+
+/**
+ * @description Load a queue job, only if it belongs to the logged in user.
+ */
+async function findUserJob(jobId, userId) {
+    const job = await aiQueue.getJob(jobId)
+    if (!job || job.data.userId !== userId) {
+        return null
+    }
+    return job
+}
+
+
+/**
+ * @description Controller to poll the status of a background AI job.
+ */
+async function getJobStatusController(req, res) {
+    try {
+        const job = await findUserJob(req.params.jobId, req.user.id)
+
+        if (!job) {
+            return res.status(404).json({ message: "Job not found or expired." })
+        }
+
+        // waiting | delayed (retry backoff) | active | completed | failed
+        const state = await job.getState()
+        const progress = typeof job.progress === "object" ? job.progress : {}
+
+        const body = {
+            jobId: job.id,
+            type: job.name,
+            state,
+            percent: progress.percent || 0,
+            step: progress.step || null,
+            attemptsMade: job.attemptsMade,
+            maxAttempts: job.opts.attempts,
+        }
+
+        if (state === "completed") {
+            if (job.name === JOB_TYPES.GENERATE_REPORT) {
+                body.result = { interviewReportId: job.returnvalue.interviewReportId }
+            } else {
+                // the PDF itself is fetched from /jobs/:jobId/pdf
+                body.result = { pdfUrl: `/api/interview/jobs/${job.id}/pdf` }
+            }
+        }
+
+        if (state === "failed") {
+            body.error = job.failedReason || "Job failed."
+        }
+
+        return res.status(200).json(body)
+    } catch (error) {
+        if (isQueueUnavailable(error)) {
+            return queueUnavailableResponse(res)
+        }
+        throw error
+    }
+}
+
+
+/**
+ * @description Controller to download the PDF produced by a finished resume job.
+ */
+async function getJobPdfController(req, res) {
+    try {
+        const job = await findUserJob(req.params.jobId, req.user.id)
+
+        if (!job || job.name !== JOB_TYPES.GENERATE_RESUME_PDF) {
+            return res.status(404).json({ message: "Job not found or expired." })
+        }
+
+        if (!job.returnvalue?.pdfBase64) {
+            return res.status(409).json({ message: "The PDF is not ready yet." })
+        }
+
+        res.set({
+            "Content-Type": "application/pdf",
+            "Content-Disposition": `attachment; filename=resume_${job.data.interviewReportId}.pdf`
+        })
+
+        return res.send(Buffer.from(job.returnvalue.pdfBase64, "base64"))
+    } catch (error) {
+        if (isQueueUnavailable(error)) {
+            return queueUnavailableResponse(res)
+        }
+        throw error
+    }
+}
+
+
+// Redis down: the queue client is set to fail fast instead of hanging
+function isQueueUnavailable(error) {
+    return /Stream isn't writeable|enableOfflineQueue|ECONNREFUSED|Connection is closed|max retries per request/i.test(error?.message || "")
+}
+
+function queueUnavailableResponse(res) {
+    return res.status(503).json({
+        message: "The background job service is unavailable right now. Please try again shortly."
+    })
+}
+
+module.exports = {
+    generateInterViewReportController,
+    getInterviewReportByIdController,
+    getAllInterviewReportsController,
+    generateResumePdfController,
+    getJobStatusController,
+    getJobPdfController
+}

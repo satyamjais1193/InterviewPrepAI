@@ -9,7 +9,7 @@ const interviewRouter = express.Router()
 
 /**
  * @route POST /api/interview/
- * @description generate new interview report on the basis of user self description,resume pdf and job description.
+ * @description start generating a new interview report in the background from self description, resume pdf and job description. Returns { jobId } to poll.
  * @access private
  */
 interviewRouter.post("/", authMiddleware.authUser, upload.single("resume"), interviewController.generateInterViewReportController)
@@ -31,12 +31,28 @@ interviewRouter.get("/", authMiddleware.authUser, interviewController.getAllInte
 
 
 /**
- * @route GET /api/interview/resume/pdf
- * @description generate resume pdf on the basis of user self description, resume content and job description.
+ * @route POST /api/interview/resume/pdf/:interviewReportId
+ * @description start generating a tailored resume pdf in the background. Returns { jobId } to poll.
  * @access private
  */
 interviewRouter.post("/resume/pdf/:interviewReportId", authMiddleware.authUser, interviewController.generateResumePdfController)
 
+
+
+/**
+ * @route GET /api/interview/jobs/:jobId
+ * @description status of a background AI job (report or resume pdf): state, percent, step, result or error.
+ * @access private
+ */
+interviewRouter.get("/jobs/:jobId", authMiddleware.authUser, interviewController.getJobStatusController)
+
+
+/**
+ * @route GET /api/interview/jobs/:jobId/pdf
+ * @description download the pdf produced by a completed resume pdf job.
+ * @access private
+ */
+interviewRouter.get("/jobs/:jobId/pdf", authMiddleware.authUser, interviewController.getJobPdfController)
 
 
 module.exports = interviewRouter

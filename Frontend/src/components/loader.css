@@ -127,3 +127,23 @@
     animation-duration: 3s;
   }
 }
+
+/* Real progress from a background job */
+.loader-step--live {
+  animation: none;
+  color: #b1bac4;
+}
+
+.loader-bar--determinate span {
+  animation: loader-pulse 1.4s ease-in-out infinite;
+  transition: width 0.6s ease;
+}
+
+@keyframes loader-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}

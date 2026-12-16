@@ -7,7 +7,7 @@ const api = axios.create({
 
 
 /**
- * @description Service to generate interview report based on user self description, resume and job description.
+ * @description Start generating an interview report in the background. Returns { jobId }.
  */
 export const generateInterviewReport = async ({ jobDescription, selfDescription, resumeFile }) => {
 
@@ -50,10 +50,30 @@ export const getAllInterviewReports = async () => {
 
 
 /**
- * @description Service to generate resume pdf based on user self description, resume content and job description.
+ * @description Start generating a tailored resume pdf in the background. Returns { jobId }.
  */
-export const generateResumePdf = async ({ interviewReportId }) => {
-    const response = await api.post(`/api/interview/resume/pdf/${interviewReportId}`, null, {
+export const startResumePdfJob = async ({ interviewReportId }) => {
+    const response = await api.post(`/api/interview/resume/pdf/${interviewReportId}`)
+
+    return response.data
+}
+
+
+/**
+ * @description Status of a background AI job: { state, percent, step, result, error }.
+ */
+export const getJobStatus = async (jobId) => {
+    const response = await api.get(`/api/interview/jobs/${jobId}`)
+
+    return response.data
+}
+
+
+/**
+ * @description Download the pdf produced by a finished resume job.
+ */
+export const downloadJobPdf = async (jobId) => {
+    const response = await api.get(`/api/interview/jobs/${jobId}/pdf`, {
         responseType: "blob"
     })
 

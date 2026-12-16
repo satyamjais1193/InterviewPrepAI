@@ -60,7 +60,7 @@ const RoadMapDay = ({ day }) => (
 // ── Main Component ────────────────────────────────────────────────────────────
 const Interview = () => {
     const [ activeNav, setActiveNav ] = useState('technical')
-    const { report, getReportById, loading, getResumePdf } = useInterview()
+    const { report, getReportById, loading, getResumePdf, jobProgress } = useInterview()
     const { interviewId } = useParams()
 
     useEffect(() => {
@@ -70,6 +70,16 @@ const Interview = () => {
     }, [ interviewId ])
 
 
+
+    if (jobProgress?.kind === 'pdf') {
+        return (
+            <Loader
+                message='Creating your tailored resume'
+                step={jobProgress.step}
+                percent={jobProgress.percent}
+            />
+        )
+    }
 
     if (loading || !report) {
         return <Loader message='Loading your interview plan' />
