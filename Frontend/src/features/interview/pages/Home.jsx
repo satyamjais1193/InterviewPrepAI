@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react'
-import "../style/home.scss"
+import Loader from '../../../components/Loader'
+import "../style/home.css"
 import { useInterview } from '../hooks/useInterview.js'
 import { useNavigate } from 'react-router'
 
@@ -8,14 +9,43 @@ const Home = () => {
     const { loading, generateReport,reports } = useInterview()
     const [ jobDescription, setJobDescription ] = useState("")
     const [ selfDescription, setSelfDescription ] = useState("")
+    const [ resumeFile, setResumeFile ] = useState(null)
+    const [ resumeError, setResumeError ] = useState("")
+    const [ isDragging, setIsDragging ] = useState(false)
     const resumeInputRef = useRef()
+
+    const MAX_RESUME_BYTES = 5 * 1024 * 1024
+
+    const selectResume = (file) => {
+        if (!file) return
+        const isAllowed = /\.(pdf|docx)$/i.test(file.name)
+        if (!isAllowed) {
+            setResumeError("Only PDF or DOCX files are allowed.")
+            return
+        }
+        if (file.size > MAX_RESUME_BYTES) {
+            setResumeError("File is larger than 5MB.")
+            return
+        }
+        setResumeError("")
+        setResumeFile(file)
+    }
+
+    const removeResume = () => {
+        setResumeFile(null)
+        setResumeError("")
+        if (resumeInputRef.current) resumeInputRef.current.value = ""
+    }
+
+    const formatSize = (bytes) =>
+        bytes < 1024 * 1024
+            ? `${(bytes / 1024).toFixed(1)} KB`
+            : `${(bytes / (1024 * 1024)).toFixed(2)} MB`
 
     const navigate = useNavigate()
 
 
     const handleGenerateReport = async () => {
-        const resumeFile = resumeInputRef.current?.files?.[0]
-
         if (!jobDescription.trim()) {
             alert("Please enter the job description.")
             return
@@ -48,9 +78,18 @@ const Home = () => {
 
     if (loading) {
         return (
-            <main className='loading-screen'>
-                <h1>Loading your interview plan...</h1>
-            </main>
+            <Loader
+                message='Generating your interview plan'
+                steps={[
+                    'Reading your resume and profile',
+                    'Analyzing the job description',
+                    'Matching your skills to the role',
+                    'Writing technical questions',
+                    'Writing behavioral questions',
+                    'Building your preparation roadmap',
+                    'Almost there, this can take about 30 seconds',
+                ]}
+            />
         )
     }
 
@@ -103,14 +142,53 @@ const Home = () => {
                                 Upload Resume
                                 <span className='badge badge--best'>Best Results</span>
                             </label>
-                            <label className='dropzone' htmlFor='resume'>
-                                <span className='dropzone__icon'>
-                                    <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" /></svg>
-                                </span>
-                                <p className='dropzone__title'>Click to upload or drag &amp; drop</p>
-                                <p className='dropzone__subtitle'>PDF or DOCX (Max 5MB)</p>
-                                <input ref={resumeInputRef} hidden type='file' id='resume' name='resume' accept='.pdf,.docx' />
-                            </label>
+{resumeFile ? (
+                                <div className='file-card' role='status'>
+                                    <span className='file-card__icon'>
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><polyline points="14 2 14 8 20 8" /></svg>
+                                    </span>
+                                    <div className='file-card__info'>
+                                        <p className='file-card__name' title={resumeFile.name}>{resumeFile.name}</p>
+                                        <p className='file-card__meta'>
+                                            <span className='file-card__check'>
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+                                            </span>
+                                            Resume added &bull; {formatSize(resumeFile.size)}
+                                        </p>
+                                    </div>
+                                    <div className='file-card__actions'>
+                                        <label htmlFor='resume' className='file-card__btn'>Change</label>
+                                        <button type='button' className='file-card__btn file-card__btn--remove' onClick={removeResume} aria-label='Remove resume'>Remove</button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <label
+                                    className={`dropzone ${isDragging ? 'dropzone--active' : ''}`}
+                                    htmlFor='resume'
+                                    onDragOver={(e) => { e.preventDefault(); setIsDragging(true) }}
+                                    onDragLeave={() => setIsDragging(false)}
+                                    onDrop={(e) => {
+                                        e.preventDefault()
+                                        setIsDragging(false)
+                                        selectResume(e.dataTransfer.files?.[0])
+                                    }}>
+                                    <span className='dropzone__icon'>
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="16 16 12 12 8 16" /><line x1="12" y1="12" x2="12" y2="21" /><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3" /></svg>
+                                    </span>
+                                    <p className='dropzone__title'>{isDragging ? 'Drop your resume here' : 'Click to upload or drag & drop'}</p>
+                                    <p className='dropzone__subtitle'>PDF or DOCX (Max 5MB)</p>
+                                </label>
+                            )}
+                            <input
+                                ref={resumeInputRef}
+                                hidden
+                                type='file'
+                                id='resume'
+                                name='resume'
+                                accept='.pdf,.docx'
+                                onChange={(e) => selectResume(e.target.files?.[0])}
+                            />
+                            {resumeError && <p className='upload-error' role='alert'>{resumeError}</p>}
                         </div>
 
                         {/* OR Divider */}

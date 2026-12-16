@@ -1,6 +1,7 @@
 import React,{useState} from 'react'
+import Loader from '../../../components/Loader'
 import { useNavigate, Link } from 'react-router'
-import "../auth.form.scss"
+import "../auth.form.css"
 import { useAuth } from '../hooks/useAuth'
 
 const Login = () => {
@@ -18,7 +19,7 @@ const Login = () => {
     }
 
     if(loading){
-        return (<main><h1>Loading.......</h1></main>)
+        return <Loader message='Logging you in' />
     }
 
 

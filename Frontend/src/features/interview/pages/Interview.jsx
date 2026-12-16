@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
-import '../style/interview.scss'
+import Loader from '../../../components/Loader'
+import '../style/interview.css'
 import { useInterview } from '../hooks/useInterview.js'
 import { useNavigate, useParams } from 'react-router'
 
@@ -71,11 +72,7 @@ const Interview = () => {
 
 
     if (loading || !report) {
-        return (
-            <main className='loading-screen'>
-                <h1>Loading your interview plan...</h1>
-            </main>
-        )
+        return <Loader message='Loading your interview plan' />
     }
 
     const scoreColor =

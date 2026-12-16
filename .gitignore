@@ -1,0 +1,10 @@
+# Environment files and secrets
+.env
+.env.*
+*.env
+**/.env
+**/.env.*
+
+# Dependencies and build output
+**/node_modules/
+Frontend/dist/

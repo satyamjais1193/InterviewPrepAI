@@ -1,0 +1,129 @@
+.loader-screen {
+  min-height: 100vh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+/* Two counter-rotating rings */
+.loader-spinner {
+  position: relative;
+  width: 64px;
+  height: 64px;
+}
+
+.loader-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 4px solid rgba(255, 45, 120, 0.15);
+  border-top-color: #ff2d78;
+  animation: loader-spin 1s linear infinite;
+}
+
+.loader-ring--inner {
+  inset: 12px;
+  border-width: 3px;
+  border-top-color: transparent;
+  border-bottom-color: #e1034d;
+  animation-duration: 0.7s;
+  animation-direction: reverse;
+}
+
+.loader-message {
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: #e6edf3;
+}
+
+/* Bouncing "..." */
+.loader-dots span {
+  display: inline-block;
+  animation: loader-bounce 1.2s infinite ease-in-out;
+}
+
+.loader-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.loader-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.loader-step {
+  font-size: 0.9rem;
+  color: #7d8590;
+  min-height: 1.2em;
+  animation: loader-fade 3s ease-in-out;
+}
+
+/* Indeterminate progress bar */
+.loader-bar {
+  width: min(280px, 70vw);
+  height: 4px;
+  border-radius: 999px;
+  background-color: #1e2535;
+  overflow: hidden;
+}
+
+.loader-bar span {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #e1034d, #ff2d78);
+  animation: loader-slide 1.4s ease-in-out infinite;
+}
+
+@keyframes loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes loader-bounce {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-6px);
+    opacity: 1;
+  }
+}
+
+@keyframes loader-fade {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  15%, 85% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes loader-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader-ring,
+  .loader-dots span,
+  .loader-bar span {
+    animation-duration: 3s;
+  }
+}
